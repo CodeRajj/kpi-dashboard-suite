@@ -1,0 +1,131 @@
+// ═══════════════════════════════════════════════════════════════
+// KPI Dashboard Suite — Power BI DAX Measures Reference
+// Author: Rajvirsinh Rathod
+// Context: Ishitva Robotics Systems — 15-dashboard executive suite
+// ═══════════════════════════════════════════════════════════════
+
+// ── SALES MEASURES ───────────────────────────────────────────────
+
+Total Revenue =
+    SUMX(
+        Sales,
+        Sales[Quantity] * Sales[UnitPrice] * (1 - Sales[DiscountPct])
+    )
+
+Gross Profit =
+    SUMX(
+        Sales,
+        Sales[Revenue] - Sales[CostOfGoods]
+    )
+
+Gross Margin % =
+    DIVIDE([Gross Profit], [Total Revenue], 0)
+
+Revenue MTD =
+    CALCULATE(
+        [Total Revenue],
+        DATESMTD('Calendar'[Date])
+    )
+
+Revenue PMTD =
+    CALCULATE(
+        [Total Revenue],
+        DATESMTD(
+            DATEADD('Calendar'[Date], -1, MONTH)
+        )
+    )
+
+Revenue MoM Growth % =
+    DIVIDE([Revenue MTD] - [Revenue PMTD], [Revenue PMTD], 0)
+
+Revenue YTD =
+    CALCULATE(
+        [Total Revenue],
+        DATESYTD('Calendar'[Date])
+    )
+
+Revenue vs Target % =
+    DIVIDE([Total Revenue], [Revenue Target], 0) - 1
+
+Top Product by Revenue =
+    TOPN(1, VALUES(Products[ProductName]),
+         CALCULATE([Total Revenue]), DESC)
+
+// ── OPERATIONS MEASURES ──────────────────────────────────────────
+
+Avg Uptime % =
+    AVERAGE(Operations[UptimePct])
+
+OEE =
+    [Avg Uptime %]
+    * (1 - AVERAGE(Operations[DefectRatePct]) / 100)
+    * DIVIDE(
+        AVERAGE(Operations[UnitsProduced]),
+        Operations[TheoreticalCapacity]
+    )
+
+Defect Rate % =
+    AVERAGE(Operations[DefectRatePct])
+
+Total Units Produced =
+    SUM(Operations[UnitsProduced])
+
+Maintenance Hours MTD =
+    CALCULATE(
+        SUM(Operations[MaintenanceHours]),
+        DATESMTD('Calendar'[Date])
+    )
+
+// ── HR MEASURES ───────────────────────────────────────────────────
+
+Total Headcount =
+    SUM(HR[Headcount])
+
+Attrition Rate % =
+    DIVIDE(
+        CALCULATE(COUNTROWS(HR), HR[Status] = "Resigned"),
+        [Total Headcount],
+        0
+    )
+
+Avg Satisfaction Score =
+    AVERAGE(HR[SatisfactionScore])
+
+Open Positions =
+    SUM(HR[OpenPositions])
+
+Positions Fill Rate % =
+    DIVIDE(
+        [Total Headcount],
+        [Total Headcount] + [Open Positions],
+        0
+    )
+
+// ── DYNAMIC FORMATTING ────────────────────────────────────────────
+
+Revenue Color Flag =
+    IF([Revenue MoM Growth %] >= 0, "Green", "Red")
+
+Uptime Status =
+    SWITCH(
+        TRUE(),
+        [Avg Uptime %] >= 95, "🟢 On Target",
+        [Avg Uptime %] >= 90, "🟡 Watch",
+        "🔴 Action Required"
+    )
+
+// ── CALENDAR TABLE (add to model) ─────────────────────────────────
+
+Calendar =
+ADDCOLUMNS(
+    CALENDAR(DATE(2022, 1, 1), DATE(2025, 12, 31)),
+    "Year",        YEAR([Date]),
+    "Quarter",     "Q" & QUARTER([Date]),
+    "Month",       FORMAT([Date], "MMM"),
+    "MonthNum",    MONTH([Date]),
+    "Week",        WEEKNUM([Date]),
+    "Weekday",     FORMAT([Date], "DDD"),
+    "IsWeekend",   IF(WEEKDAY([Date], 2) > 5, TRUE(), FALSE()),
+    "YearMonth",   FORMAT([Date], "YYYY-MM"),
+    "FiscalYear",  IF(MONTH([Date]) >= 7, YEAR([Date]) + 1, YEAR([Date]))
+)
